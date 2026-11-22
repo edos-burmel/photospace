@@ -1,7 +1,7 @@
 <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom">
   <div class="container">
     <!-- Logo / Brand Name -->
-    <a class="navbar-brand fw-bold" href="#">PhotoSpace</a>
+    <a class="navbar-brand fw-bold" href="{% url 'pages:home' %}">PhotoSpace</a>
 
     <!-- Toggle button for mobile screens -->
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Перемкнути навігацію">
@@ -13,7 +13,7 @@
       <!-- Left side of the navigation menu -->
       <ul class="navbar-nav me-auto mb-2 mb-lg-0">
         <li class="nav-item">
-          <a class="nav-link" href="#">Головна</a>
+          <a class="nav-link" href="{% url 'pages:home' %}">Головна</a>
         </li>
         <li class="nav-item">
           <a class="nav-link" href="#">Мої галереї</a>
