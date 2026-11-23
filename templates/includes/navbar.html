@@ -21,9 +21,17 @@
       </ul>
 
       <!-- Right side of the navigation menu (user section) -->
-      <div class="d-flex gap-2">
-        <a class="btn btn-outline-dark btn-sm" href="#">Увійти</a>
-        <a class="btn btn-dark btn-sm" href="#">Реєстрація</a>
+      <div class="d-flex align-items-center gap-2">
+        {% if user.is_authenticated %}
+          Привіт {{ user.first_name|default:user.username }},
+          <form action="{% url 'logout' %}" method="post">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-dark btn-sm">Вийти</button>
+          </form>
+        {% else %}
+            <a href="{% url 'login' %}" class="btn btn-outline-dark btn-sm">Увійти</a>
+            <a class="btn btn-dark btn-sm" href="#">Реєстрація</a>
+        {% endif %}
       </div>
     </div>
   </div>
