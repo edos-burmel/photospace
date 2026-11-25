@@ -30,7 +30,7 @@
           </form>
         {% else %}
             <a href="{% url 'login' %}" class="btn btn-outline-dark btn-sm">Увійти</a>
-            <a class="btn btn-dark btn-sm" href="#">Реєстрація</a>
+            <a href="{% url 'accounts:register' %}" class="btn btn-dark btn-sm">Реєстрація</a>
         {% endif %}
       </div>
     </div>

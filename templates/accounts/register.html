@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Реєстрація — PhotoSpace{% endblock %}
+
+{% block content %}
+    <div class="row justify-content-center">
+    <div class="col-md-6 col-lg-4">
+    <h1>Реєстрація</h1>
+    <form method="post">
+        {{ form.as_p }}
+        {% csrf_token %}
+        <button type="submit" class="btn btn-dark w-100 mt-2">
+            Зареєструватися
+        </button>
+    </form>
+    </div>
+    </div>
+{% endblock %}
