@@ -148,6 +148,6 @@ AUTH_USER_MODEL = "accounts.User"
 
 LOGIN_URL = "login"
 
-LOGIN_REDIRECT_URL = "pages:home"
-
 LOGOUT_REDIRECT_URL = "pages:home"
+
+LOGIN_REDIRECT_URL = "accounts:dashboard"

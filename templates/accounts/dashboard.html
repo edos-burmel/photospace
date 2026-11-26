@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Особистий кабінет — PhotoSpace{% endblock %}
+
+{% block content %}
+    <h1>Особистий кабінет</h1>
+    <p>Вітаємо на особистій сторінці {{ user.first_name|default:user.username }}</p>
+    <div class="card">
+        <div class="card-body">
+            <p class="card-text">Логін: {{ user.username }}, Email: {{ user.email }}, Біо: {{ user.profile.bio}}</p>
+            {% if user.is_authenticated and user.profile %}
+                {% if user.profile.instagram or user.profile.website %}
+                <div class="social-links">
+                    {% if user.profile.instagram %}
+                        <a href="{{ user.profile.instagram }}" target="_blank" rel="noopener noreferrer">
+                            Instagram
+                        </a>
+                    {% endif %}
+
+                    {% if user.profile.website %}
+                        <a href="{{ user.profile.website }}" target="_blank" rel="noopener noreferrer">
+                            Вебсайт
+                        </a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            {% endif %}
+            <a href="#" class="btn btn-primary">Редагувати профіль</a>
+            <a href="#" class="btn btn-primary">Змінити пароль</a>
+        </div>
+    </div>
+{% endblock %}

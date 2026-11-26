@@ -23,6 +23,7 @@
       <!-- Right side of the navigation menu (user section) -->
       <div class="d-flex align-items-center gap-2">
         {% if user.is_authenticated %}
+          <a class="nav-link" href="{% url 'accounts:dashboard' %}">Кабінет</a>
           Привіт {{ user.first_name|default:user.username }},
           <form action="{% url 'logout' %}" method="post">
             {% csrf_token %}
