@@ -7,4 +7,5 @@ app_name = "accounts"
 urlpatterns = [
     path("register/", views.register, name="register"),
     path("dashboard/", views.dashboard, name="dashboard"),
+    path("edit/", views.edit, name="edit"),
 ]

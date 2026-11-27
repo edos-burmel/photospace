@@ -7,6 +7,14 @@
     <p>Вітаємо на особистій сторінці {{ user.first_name|default:user.username }}</p>
     <div class="card">
         <div class="card-body">
+            {% if user.profile.avatar %}
+            <div class="mb-3 text-center">
+                <img src="{{ user.profile.avatar.url }}"
+                    alt="Аватар {{ user.username }}"
+                    class="rounded-circle img-thumbnail"
+                    style="width: 120px; height: 120px; object-fit: cover;">
+            </div>
+            {% endif %}
             <p class="card-text">Логін: {{ user.username }}, Email: {{ user.email }}, Біо: {{ user.profile.bio}}</p>
             {% if user.is_authenticated and user.profile %}
                 {% if user.profile.instagram or user.profile.website %}
@@ -25,8 +33,8 @@
                 </div>
                 {% endif %}
             {% endif %}
-            <a href="#" class="btn btn-primary">Редагувати профіль</a>
-            <a href="#" class="btn btn-primary">Змінити пароль</a>
+            <a href="{% url 'accounts:edit' %}" class="btn btn-primary">Редагувати профіль</a>
+            <a href="{% url 'password_change' %}" class="btn btn-primary">Змінити пароль</a>
         </div>
     </div>
 {% endblock %}
