@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Мої галереї — PhotoSpace{% endblock %}
+
+{% block content %}
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1>Мої галереї</h1>
+        <a href="#" class="btn btn-dark">Створити галерею</a>
+    </div>
+    <div class="row g-3">
+        {% for gallery in galleries %}
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">{{ gallery.title }}</h5>
+                        {% if gallery.is_public %}
+                            <span class="badge bg-success">Публічна</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Чернетка</span>    
+                        {% endif %}
+                        {% if gallery.event_date %}
+                            <p class="text-muted small mt-2">{{ gallery.event_date|date:"d.m.Y" }}</p>
+                        {% endif %}
+                        <a href="{{ gallery.get_absolute_url }}" class="btn btn-outline-dark btn-sm mt-2">Відкрити</a>
+                    </div>
+                </div>    
+            </div>            
+            {% empty %}
+            <p class="text-muted">У вас ще немає галерей.</p>
+        {% endfor %}
+    </div>
+{% endblock %}

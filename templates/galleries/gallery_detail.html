@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+
+
+{% block title %}{{ gallery.title }} — PhotoSpace{% endblock %}
+
+
+{% block content %}
+    <a href="{% url 'galleries:list' %}" class="btn btn-link ps-0 mb-2">
+    &larr; До списку галерей
+    </a>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <h1 class="mb-0">{{ gallery.title }}</h1>
+            {% if gallery.is_public %}
+                <span class="badge bg-success">Публічна</span>
+            {% else %}
+                <span class="badge bg-secondary">Чернетка</span>
+            {% endif %}
+        </div>
+
+        <div class="d-flex gap-2">
+            <a href="#" class="btn btn-outline-dark btn-sm">Редагувати</a>
+            <a href="#" class="btn btn-outline-danger btn-sm">Видалити</a>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            {% if gallery.description %}
+                {{ gallery.description|linebreaks }}
+            {% else %}
+                <p class="text-muted mb-0">Опис не додано</p>
+            {% endif %}
+            {% if gallery.event_date %}
+                <p class="text-muted mb-0">Дата зйомки: {{ gallery.event_date|date:"d.m.Y" }}</p>
+            {% endif %}
+            <p class="text-muted mb-0">Створено: {{ gallery.created_at|date:"d.m.Y H:i" }}</p>
+        </div>
+    </div>
+    <p class="text-muted mt-4">Фотографії галереї з'являться на наступному етапі.</p>
+{% endblock %}
