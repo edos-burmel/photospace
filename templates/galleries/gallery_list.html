@@ -5,7 +5,7 @@
 {% block content %}
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h1>Мої галереї</h1>
-        <a href="#" class="btn btn-dark">Створити галерею</a>
+        <a href="{% url 'galleries:create' %}" class="btn btn-dark">Створити галерею</a>
     </div>
     <div class="row g-3">
         {% for gallery in galleries %}

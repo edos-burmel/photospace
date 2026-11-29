@@ -1,6 +1,8 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 
+from .forms import GalleryForm
 from .models import Gallery
 
 
@@ -15,3 +17,40 @@ def gallery_detail(request, pk):
     gallery = get_object_or_404(Gallery, pk=pk, owner=request.user)
 
     return render(request, "galleries/gallery_detail.html", {"gallery": gallery})
+
+
+@login_required
+def gallery_create(request):
+    if request.method == "POST":
+        form = GalleryForm(request.POST)
+        if form.is_valid():
+            gallery = form.save(commit=False)
+            gallery.owner = request.user
+            gallery.save()
+            messages.success(request, "Галерею успішно створено!")
+            return redirect(gallery)
+    else:
+        form = GalleryForm()
+
+    return render(
+        request, "galleries/gallery_form.html", {"form": form, "is_edit": False}
+    )
+
+
+@login_required
+def gallery_update(request, pk):
+    gallery = get_object_or_404(Gallery, pk=pk, owner=request.user)
+    if request.method == "POST":
+        form = GalleryForm(request.POST, instance=gallery)
+        if form.is_valid():
+            gallery = form.save()
+            messages.success(request, "Галерею успішно оновлено!")
+            return redirect(gallery)
+    else:
+        form = GalleryForm(instance=gallery)
+
+    return render(
+        request,
+        "galleries/gallery_form.html",
+        {"form": form, "gallery": gallery, "is_edit": True},
+    )
