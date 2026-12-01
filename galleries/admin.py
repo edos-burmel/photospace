@@ -20,10 +20,12 @@ class GalleryAdmin(admin.ModelAdmin):
         "updated_at",
     ]
 
+    date_hierarchy = "created_at"
+
     search_fields = [
         "title",
         "description",
-        "public_token",
+        "=public_token",
         "owner__username",
         "owner__email",
     ]

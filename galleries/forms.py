@@ -6,6 +6,9 @@ from .models import Gallery
 class GalleryForm(forms.ModelForm):
     class Meta:
         model = Gallery
+        help_texts = {
+            "is_public": "Публічна галерея відкривається за посиланням без входу в акаунт",
+        }
         fields = [
             "title",
             "description",
@@ -13,14 +16,11 @@ class GalleryForm(forms.ModelForm):
             "is_public",
         ]
         widgets = {
+            "title": forms.TextInput(attrs={"class": "form-control"}),
+            "description": forms.Textarea(attrs={"class": "form-control", "rows": 4}),
             "event_date": forms.DateInput(
-                attrs={"type": "date"},
+                attrs={"type": "date", "class": "form-control"},
                 format="%Y-%m-%d",
-            )
-        }
-        labels = {
-            "title": "Назва галереї",
-            "description": "Опис",
-            "event_date": "Дата зйомки",
-            "is_public": "Публічний доступ",
+            ),
+            "is_public": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
