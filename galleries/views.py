@@ -54,3 +54,15 @@ def gallery_update(request, pk):
         "galleries/gallery_form.html",
         {"form": form, "gallery": gallery, "is_edit": True},
     )
+
+
+@login_required
+def gallery_delete(request, pk):
+    gallery = get_object_or_404(Gallery, pk=pk, owner=request.user)
+    if request.method == "POST":
+        gallery.delete()
+        messages.success(request, "Галерею успішно видалено!")
+        return redirect("galleries:list")
+    return render(
+        request, "galleries/gallery_confirm_delete.html", {"gallery": gallery}
+    )

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Видалити галерею{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-4">Видалити галерею</h1>
+                <p>Ви впевнені, що хочете видалити галерею "{{ gallery.title }}"?</p>
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Видалити</button>
+                    <a href="{% url 'galleries:detail' gallery.pk %}" class="btn btn-secondary">Скасувати</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
