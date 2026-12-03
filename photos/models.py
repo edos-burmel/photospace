@@ -3,6 +3,8 @@ from pathlib import Path
 
 from django.db import models
 
+from .services import generate_thumbnail
+
 
 def photo_upload_path(instance, filename):
     return f"photos/{instance.gallery_id}/{uuid.uuid4().hex}{Path(filename).suffix.lower()}"
@@ -30,6 +32,12 @@ class Photo(models.Model):
     )
     order = models.PositiveIntegerField(default=0, verbose_name="Порядок відображення")
     caption = models.CharField(max_length=255, blank=True, verbose_name="Підпис")
+
+    def save(self, *args, **kwargs):
+        if self.image and not self.thumbnail:
+            thumb_file = generate_thumbnail(self.image)
+            self.thumbnail.save(thumb_file.name, thumb_file, save=False)
+        super().save(*args, **kwargs)
 
     class Meta:
         ordering = ["order", "-uploaded_at"]
