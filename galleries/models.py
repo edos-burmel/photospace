@@ -43,6 +43,14 @@ class Gallery(models.Model):
         auto_now=True,
         verbose_name="Дата оновлення",
     )
+    cover = models.ForeignKey(
+        "photos.Photo",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="Обкладинка",
+    )
 
     class Meta:
         ordering = ["-created_at"]
