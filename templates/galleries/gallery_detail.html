@@ -23,7 +23,41 @@
             <a href="{% url 'galleries:delete' gallery.pk %}" class="btn btn-outline-danger btn-sm">Видалити</a>
         </div>
     </div>
-    <div class="card">
+    <div class="mb-4">
+        <form action="{% url 'photos:upload' gallery.id %}" method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="mb-3">
+            {{ upload_form.images.label_tag }}
+            {{ upload_form.images }}
+            </div>
+            <button type="submit" class="btn btn-primary">Завантажити</button>
+        </form>
+    </div>
+    <div class="row g-3">
+        {% for photo in photos %}
+        <div class="col-6 col-md-4 col-lg-3">
+            <div class="card h-100 position-relative">
+                {% if gallery.cover_id == photo.id %}
+                    <span class="badge bg-primary position-absolute top-0 start-0 m-2">
+                        Обкладинка
+                    </span>
+                {% endif %}
+                <a href="{{ photo.image.url }}" target="_blank" rel="noopener noreferrer">
+                    <img
+                        src="{% if photo.thumbnail %}{{ photo.thumbnail.url }}{% else %}{{ photo.image.url }}{% endif %}"
+                        class="card-img-top"
+                        alt="{{ gallery.title }}"
+                        loading="lazy"
+                        style="height: 220px; object-fit: cover;"
+                    >
+                </a>
+            </div>
+        </div>
+        {% empty %}
+            <p class="text-muted">У цій галереї ще немає жодного фото.</p>
+        {% endfor %}
+    </div>
+    <div class="card mt-4">
         <div class="card-body">
             {% if gallery.description %}
                 {{ gallery.description|linebreaks }}
@@ -36,5 +70,4 @@
             <p class="text-muted mb-0">Створено: {{ gallery.created_at|date:"d.m.Y H:i" }}</p>
         </div>
     </div>
-    <p class="text-muted mt-4">Фотографії галереї з'являться на наступному етапі.</p>
 {% endblock %}

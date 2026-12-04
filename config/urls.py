@@ -26,6 +26,7 @@ urlpatterns = [
     path("accounts/", include("django.contrib.auth.urls")),
     path("accounts/", include("accounts.urls")),
     path("galleries/", include("galleries.urls")),
+    path("photos/", include("photos.urls")),
 ]
 
 if settings.DEBUG:

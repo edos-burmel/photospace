@@ -2,21 +2,26 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
 
+from photos.forms import PhotoUploadForm
+
 from .forms import GalleryForm
 from .models import Gallery
 
 
 @login_required
 def gallery_list(request):
-    galleries = Gallery.objects.filter(owner=request.user)
+    galleries = Gallery.objects.filter(owner=request.user).select_related("cover")
     return render(request, "galleries/gallery_list.html", {"galleries": galleries})
 
 
 @login_required
 def gallery_detail(request, pk):
     gallery = get_object_or_404(Gallery, pk=pk, owner=request.user)
+    photos = gallery.photos.all()
+    upload_form = PhotoUploadForm()
+    context = {"gallery": gallery, "upload_form": upload_form, "photos": photos}
 
-    return render(request, "galleries/gallery_detail.html", {"gallery": gallery})
+    return render(request, "galleries/gallery_detail.html", context)
 
 
 @login_required

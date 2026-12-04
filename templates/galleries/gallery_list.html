@@ -11,6 +11,18 @@
         {% for gallery in galleries %}
             <div class="col-md-4">
                 <div class="card h-100">
+                    {% if gallery.cover %}
+                        <img src="{% if gallery.cover.thumbnail %}{{ gallery.cover.thumbnail.url }}{% else %}{{ gallery.cover.image.url }}{% endif %}"
+                            class="card-img-top"
+                            alt="{{ gallery.title }}"
+                            loading="lazy"
+                            style="height: 180px; object-fit: cover;">
+                    {% else %}
+                        <div class="card-img-top bg-light d-flex align-items-center justify-content-center text-muted"
+                            style="height: 180px;">
+                            Немає фото
+                        </div>
+                    {% endif %}
                     <div class="card-body">
                         <h5 class="card-title">{{ gallery.title }}</h5>
                         {% if gallery.is_public %}
