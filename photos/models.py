@@ -6,14 +6,20 @@ from django.db import models
 from .services import generate_thumbnail
 
 
+def _build_upload_path(
+    gallery_id: int, subdir: str, filename: str, ext: str | None = None
+) -> str:
+    original_ext = Path(filename).suffix.lower()
+    final_ext = ext if ext is not None else original_ext
+    return f"photos/{gallery_id}/{subdir}/{uuid.uuid4().hex}{final_ext}"
+
+
 def photo_upload_path(instance, filename):
-    return f"photos/{instance.gallery_id}/{uuid.uuid4().hex}{Path(filename).suffix.lower()}"
+    return _build_upload_path(instance.gallery_id, "originals", filename)
 
 
 def thumbnail_upload_path(instance, filename):
-    ext = Path(filename).suffix.lower()
-    new_filename = f"{uuid.uuid4().hex}{ext}"
-    return f"thumbs/{instance.gallery_id}/{new_filename}"
+    return _build_upload_path(instance.gallery_id, "thumbnails", filename, ext=".jpg")
 
 
 class Photo(models.Model):

@@ -34,17 +34,16 @@ class MultipleImageField(forms.ImageField):
 
         if len(data) > MAX_FILES_PER_UPLOAD:
             raise forms.ValidationError(
-                f"За один раз можна загрузити не більше {MAX_FILES_PER_UPLOAD} файлів."
+                f"За один раз можна завантажити не більше {MAX_FILES_PER_UPLOAD} файлів."
             )
-        else:
-            result = []
-            for d in data:
-                if d.size > MAX_FILE_SIZE_BYTES:
-                    raise forms.ValidationError(
-                        f"Файл {d.name} перевищує максимальний розмір {MAX_FILE_SIZE_MB} МБ."
-                    )
-                result.append(single_file_clean(d, initial))
-            return result
+        result = []
+        for d in data:
+            if d.size > MAX_FILE_SIZE_BYTES:
+                raise forms.ValidationError(
+                    f"Файл {d.name} перевищує максимальний розмір {MAX_FILE_SIZE_MB} МБ."
+                )
+            result.append(single_file_clean(d, initial))
+        return result
 
 
 class PhotoUploadForm(forms.Form):
