@@ -37,3 +37,60 @@ def upload_images(request, gallery_id):
 
     messages.success(request, f"Додано фото: {len(created_photos)}.")
     return redirect(gallery)
+
+
+@login_required
+@require_POST
+def set_cover_gallery_photo(request, photo_id):
+    photo = get_object_or_404(
+        Photo.objects.select_related("gallery"),
+        pk=photo_id,
+        gallery__owner=request.user,
+    )
+
+    gallery = photo.gallery
+    gallery.cover = photo
+    gallery.save(update_fields=["cover"])
+
+    messages.success(request, "Обкладинку галереї оновлено.")
+    return redirect(gallery)
+
+
+def _delete_storage_files(files):
+    for storage, name in files:
+        storage.delete(name)
+
+
+@login_required
+@require_POST
+def delete_photo(request, photo_id):
+    photo = get_object_or_404(
+        Photo.objects.select_related("gallery"),
+        pk=photo_id,
+        gallery__owner=request.user,
+    )
+
+    gallery = photo.gallery
+    was_cover = gallery.cover_id == photo.id
+    files_to_delete = [
+        (f.storage, f.name) for f in (photo.image, photo.thumbnail) if f and f.name
+    ]
+
+    with transaction.atomic():
+        photo.delete()
+        if was_cover:
+            gallery.cover = gallery.photos.first()
+
+            gallery.save(update_fields=["cover"])
+
+        if files_to_delete:
+            transaction.on_commit(lambda: _delete_storage_files(files_to_delete))
+
+    if was_cover and gallery.cover_id is not None:
+        messages.success(request, "Фото видалено. Обкладинку оновлено автоматично.")
+    elif was_cover:
+        messages.success(request, "Фото видалено. Обкладинку скинуто.")
+    else:
+        messages.success(request, "Фото успішно видалено.")
+
+    return redirect(gallery)
