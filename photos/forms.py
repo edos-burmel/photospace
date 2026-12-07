@@ -1,5 +1,7 @@
 from django import forms
 
+from .models import Photo
+
 MAX_FILES_PER_UPLOAD = 100
 MAX_FILE_SIZE_MB = 15
 MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
@@ -48,3 +50,23 @@ class MultipleImageField(forms.ImageField):
 
 class PhotoUploadForm(forms.Form):
     images = MultipleImageField(label="Завантажити фото", required=True)
+
+
+class PhotoMetaForm(forms.ModelForm):
+    class Meta:
+        model = Photo
+        fields = ("caption", "order")
+        widgets = {
+            "caption": forms.TextInput(
+                attrs={
+                    "class": "form-control form-control-sm",
+                    "placeholder": "Підпис до фото",
+                }
+            ),
+            "order": forms.NumberInput(
+                attrs={
+                    "class": "form-control form-control-sm",
+                    "min": 0,
+                }
+            ),
+        }

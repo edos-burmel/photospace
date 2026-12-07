@@ -6,7 +6,7 @@ from django.views.decorators.http import require_POST
 
 from galleries.models import Gallery
 
-from .forms import PhotoUploadForm
+from .forms import PhotoMetaForm, PhotoUploadForm
 from .models import Photo
 
 
@@ -92,5 +92,32 @@ def delete_photo(request, photo_id):
         messages.success(request, "Фото видалено. Обкладинку скинуто.")
     else:
         messages.success(request, "Фото успішно видалено.")
+
+    return redirect(gallery)
+
+
+@login_required
+@require_POST
+def update_photo_meta(request, photo_id):
+    photo = get_object_or_404(
+        Photo.objects.select_related("gallery"),
+        pk=photo_id,
+        gallery__owner=request.user,
+    )
+    gallery = photo.gallery
+    form = PhotoMetaForm(request.POST, instance=photo)
+
+    if not form.is_valid():
+        for errors in form.errors.values():
+            for error in errors:
+                messages.error(request, error)
+        return redirect(gallery)
+
+    if form.has_changed():
+        updated_photo = form.save(commit=False)
+        updated_photo.save(update_fields=["caption", "order"])
+        messages.success(request, "Дані фото внесено.")
+    else:
+        messages.info(request, "Змін не внесено.")
 
     return redirect(gallery)
