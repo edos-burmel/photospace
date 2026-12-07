@@ -51,6 +51,23 @@
                         style="height: 220px; object-fit: cover;"
                     >
                 </a>
+                <div class="card-footer bg-transparent d-flex align-items-center gap-2">
+                    {% if gallery.cover_id != photo.id %}
+                        <form action="{% url 'photos:set_cover' photo.id %}" method="post">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">Обкладинка</button>
+                        </form>
+                    {% endif %}
+                    <form
+                        action="{% url 'photos:delete' photo.id %}"
+                        method="post"
+                        class="ms-auto"
+                        onsubmit="return confirm('Видалити це фото?');"
+                    >
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Видалити</button>
+                    </form>
+                </div>
             </div>
         </div>
         {% empty %}
