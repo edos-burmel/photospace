@@ -75,9 +75,9 @@ class PhotoUploadAndPermissionTest(BasePhotoTestCase):
         photos = Photo.objects.filter(gallery=self.gallery)
         self.assertEqual(photos.count(), 2)
 
-        first_photo = photos.first()
-
-        self.assertTrue(bool(first_photo.thumbnail))
+        for photo in photos:
+            self.assertTrue(bool(photo.thumbnail))
+            self.assertTrue(photo.thumbnail.storage.exists(photo.thumbnail.name))
 
         self.gallery.refresh_from_db()
         self.assertIsNotNone(self.gallery.cover_id)
@@ -126,5 +126,80 @@ class PhotoUploadAndPermissionTest(BasePhotoTestCase):
 
         self.assertEqual(response.status_code, 404)
 
-        photo.refresh_from_db()
         self.assertTrue(Photo.objects.filter(pk=photo.pk).exists())
+
+
+class PhotoOwnerActionsTest(BasePhotoTestCase):
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    def test_owner_can_set_cover(self):
+        img1 = self.create_photo()
+        img2 = self.create_photo()
+        self.gallery.cover = img1
+        self.gallery.save(update_fields=["cover"])
+
+        url = reverse("photos:set_cover", kwargs={"photo_id": img2.id})
+
+        response = self.client.post(url)
+
+        self.assertRedirects(response, self.gallery.get_absolute_url())
+        self.gallery.refresh_from_db()
+
+        self.assertEqual(self.gallery.cover_id, img2.id)
+
+    def test_owner_can_update_photo(self):
+        img = self.create_photo()
+        url = reverse("photos:update", kwargs={"photo_id": img.id})
+
+        response = self.client.post(url, {"caption": "Новий", "order": 5})
+
+        self.assertRedirects(response, self.gallery.get_absolute_url())
+        img.refresh_from_db()
+
+        self.assertEqual(img.caption, "Новий")
+        self.assertEqual(img.order, 5)
+
+    def test_owner_can_delete_photo_and_removes_files(self):
+        img = self.create_photo()
+        file_name = img.image.name
+        thumb_name = img.thumbnail.name
+        storage = img.image.storage
+
+        self.assertTrue(storage.exists(file_name))
+        self.assertTrue(storage.exists(thumb_name))
+
+        url = reverse("photos:delete", kwargs={"photo_id": img.id})
+
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(url)
+
+        self.assertRedirects(response, self.gallery.get_absolute_url())
+
+        self.assertFalse(Photo.objects.filter(pk=img.pk).exists())
+
+        self.assertFalse(storage.exists(file_name))
+        self.assertFalse(storage.exists(thumb_name))
+
+    def test_deleting_cover_reassigns_and_then_clears(self):
+        img1 = self.create_photo(order=1)
+        img2 = self.create_photo(order=2)
+        self.gallery.cover = img1
+        self.gallery.save(update_fields=["cover"])
+
+        response = self.client.post(
+            reverse("photos:delete", kwargs={"photo_id": img1.id})
+        )
+
+        self.assertRedirects(response, self.gallery.get_absolute_url())
+        self.gallery.refresh_from_db()
+        self.assertEqual(self.gallery.cover_id, img2.id)
+
+        response = self.client.post(
+            reverse("photos:delete", kwargs={"photo_id": img2.id})
+        )
+
+        self.assertRedirects(response, self.gallery.get_absolute_url())
+        self.gallery.refresh_from_db()
+
+        self.assertIsNone(self.gallery.cover_id)
