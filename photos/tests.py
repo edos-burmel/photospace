@@ -3,6 +3,8 @@ import tempfile
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.contrib.messages import constants as message_levels
+from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -129,6 +131,33 @@ class PhotoUploadAndPermissionTest(BasePhotoTestCase):
 
         self.assertTrue(Photo.objects.filter(pk=photo.pk).exists())
 
+    def _all_photo_urls(self, photo):
+        return [
+            reverse("photos:upload", kwargs={"gallery_id": self.gallery.id}),
+            reverse("photos:set_cover", kwargs={"photo_id": photo.id}),
+            reverse("photos:update", kwargs={"photo_id": photo.id}),
+            reverse("photos:delete", kwargs={"photo_id": photo.id}),
+        ]
+
+    def test_anonymous_post_redirects_to_login(self):
+        image = self.create_photo()
+        login_url = reverse("login")
+
+        for url in self._all_photo_urls(image):
+            with self.subTest(url=url):
+                response = self.client.post(url)
+                self.assertEqual(response.status_code, 302)
+                self.assertIn(login_url, response.url)
+
+    def test_authenticated_get_returns_405(self):
+        image = self.create_photo()
+        self.client.force_login(self.owner)
+
+        for url in self._all_photo_urls(image):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 405)
+
 
 class PhotoOwnerActionsTest(BasePhotoTestCase):
     def setUp(self):
@@ -204,6 +233,38 @@ class PhotoOwnerActionsTest(BasePhotoTestCase):
         self.gallery.refresh_from_db()
 
         self.assertIsNone(self.gallery.cover_id)
+
+    def test_owner_cannot_set_negative_order(self):
+        img = self.create_photo(caption="Старий", order=2)
+        url = reverse("photos:update", kwargs={"photo_id": img.id})
+
+        response = self.client.post(url, {"caption": "Новий", "order": -5})
+
+        self.assertEqual(response.status_code, 302)
+
+        img.refresh_from_db()
+        self.assertEqual(img.order, 2)
+        self.assertEqual(img.caption, "Старий")
+
+        msgs = list(get_messages(response.wsgi_request))
+
+        self.assertTrue(any(m.level == message_levels.ERROR for m in msgs))
+
+    def test_second_upload_keeps_existing_primary_image(self):
+        first_img = self.create_photo()
+        self.gallery.cover = first_img
+        self.gallery.save(update_fields=["cover"])
+
+        url = reverse("photos:upload", kwargs={"gallery_id": self.gallery.id})
+
+        response = self.client.post(url, {"images": [make_fake_image("new.jpg")]})
+
+        self.assertRedirects(response, self.gallery.get_absolute_url())
+        self.assertEqual(Photo.objects.filter(gallery=self.gallery).count(), 2)
+
+        self.gallery.refresh_from_db()
+
+        self.assertEqual(self.gallery.cover_id, first_img.id)
 
 
 class FileUploadLimitTests(BasePhotoTestCase):
