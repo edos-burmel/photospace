@@ -1,5 +1,6 @@
 import io
 import tempfile
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -203,3 +204,31 @@ class PhotoOwnerActionsTest(BasePhotoTestCase):
         self.gallery.refresh_from_db()
 
         self.assertIsNone(self.gallery.cover_id)
+
+
+class FileUploadLimitTests(BasePhotoTestCase):
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    @patch("photos.forms.MAX_FILE_SIZE_BYTES", 100)
+    def test_rejects_file_exceeding_max_bytes(self):
+        url = reverse("photos:upload", kwargs={"gallery_id": self.gallery.id})
+
+        response = self.client.post(url, {"images": [make_fake_image()]})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Photo.objects.count(), 0)
+
+    @patch("photos.forms.MAX_FILES_PER_UPLOAD", 2)
+    def test_rejects_more_files_than_allowed_per_upload(self):
+        url = reverse("photos:upload", kwargs={"gallery_id": self.gallery.id})
+
+        three_files = [
+            make_fake_image("1.jpg"),
+            make_fake_image("2.jpg"),
+            make_fake_image("3.jpg"),
+        ]
+        response = self.client.post(url, {"images": three_files})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Photo.objects.count(), 0)
