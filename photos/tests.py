@@ -23,10 +23,11 @@ def make_fake_image(
     color="blue",
     fmt="JPEG",
     content_type="image/jpeg",
+    mode="RGB",
 ):
 
     buffer = io.BytesIO()
-    Image.new("RGB", size, color=color).save(buffer, format=fmt)
+    Image.new(mode, size, color=color).save(buffer, format=fmt)
     return SimpleUploadedFile(name, buffer.getvalue(), content_type=content_type)
 
 
@@ -293,3 +294,69 @@ class FileUploadLimitTests(BasePhotoTestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(Photo.objects.count(), 0)
+
+    def test_upload_invalid_file_saves_nothing(self):
+        bad_file = SimpleUploadedFile(
+            "bad.txt", b"not an image", content_type="text/plain"
+        )
+
+        url = reverse("photos:upload", kwargs={"gallery_id": self.gallery.id})
+        response = self.client.post(url, {"images": [bad_file]})
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Photo.objects.count(), 0)
+
+        self.gallery.refresh_from_db()
+
+        self.assertIsNone(self.gallery.cover_id)
+
+        msgs = list(get_messages(response.wsgi_request))
+
+        self.assertTrue(any(m.level == message_levels.ERROR for m in msgs))
+
+    def test_update_ignores_gallery_mass_assignment(self):
+        other_gallery = Gallery.objects.create(owner=self.owner, title="Інша галерея")
+        img = self.create_photo()
+        url = reverse("photos:update", kwargs={"photo_id": img.id})
+
+        response = self.client.post(
+            url, {"caption": "Новий", "order": 5, "gallery": other_gallery.id}
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+        img.refresh_from_db()
+
+        self.assertEqual(img.order, 5)
+        self.assertEqual(img.caption, "Новий")
+        self.assertEqual(img.gallery_id, self.gallery.id)
+
+    def test_rgba_png_generates_resized_rgb_thumbnail(self):
+        img = make_fake_image(
+            "alpha.png",
+            size=(800, 800),
+            color=(255, 0, 0, 128),
+            fmt="PNG",
+            content_type="image/png",
+            mode="RGBA",
+        )
+
+        url = reverse("photos:upload", kwargs={"gallery_id": self.gallery.id})
+
+        response = self.client.post(url, {"images": [img]})
+
+        self.assertRedirects(response, self.gallery.get_absolute_url())
+
+        photo = Photo.objects.get(gallery=self.gallery)
+
+        with photo.thumbnail.open("rb") as f, Image.open(f) as thumb:
+            self.assertEqual(thumb.mode, "RGB")
+            self.assertEqual(thumb.format, "JPEG")
+            self.assertLessEqual(thumb.width, 600)
+            self.assertLessEqual(thumb.height, 600)
+
+            r, g, b = thumb.getpixel((0, 0))
+
+            self.assertTrue(110 <= g <= 145)
+            self.assertTrue(110 <= b <= 145)
+            self.assertGreaterEqual(r, 240)
