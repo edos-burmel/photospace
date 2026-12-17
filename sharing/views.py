@@ -1,5 +1,10 @@
+import uuid
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from galleries.models import Gallery
 
@@ -25,3 +30,34 @@ def public_gallery_detail(request, public_token):
     }
 
     return render(request, "sharing/public_gallery.html", context)
+
+
+@login_required
+@require_POST
+def toggle_public(request, gallery_id):
+    gallery = get_object_or_404(Gallery, pk=gallery_id, owner=request.user)
+
+    gallery.is_public = not gallery.is_public
+
+    gallery.save(update_fields=["is_public", "updated_at"])
+
+    if gallery.is_public:
+        messages.success(request, "Галерею тепер відкрито для всіх (публічний доступ).")
+    else:
+        messages.success(request, "Галерею переведено у приватний режим.")
+
+    return redirect(f"{gallery.get_absolute_url()}#sharing")
+
+
+@login_required
+@require_POST
+def regenerate_token(request, gallery_id):
+    gallery = get_object_or_404(Gallery, pk=gallery_id, owner=request.user)
+
+    gallery.public_token = uuid.uuid4()
+
+    gallery.save(update_fields=["public_token", "updated_at"])
+
+    messages.success(request, "Нове посилання створено. Старе більше не діє.")
+
+    return redirect(f"{gallery.get_absolute_url()}#sharing")
