@@ -119,8 +119,87 @@
         </div>
     </footer>
 
+    <div class="modal fade" id="photoLightboxModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl">
+            <div class="modal-content bg-dark text-white border-0">
+                <div class="modal-header border-secondary py-2">
+                    <span id="lightboxCounter" class="small text-light"></span>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Закрити"></button>
+                </div>
+                <div class="modal-body text-center p-2">
+                    <img
+                        id="lightboxImage"
+                        src=""
+                        alt=""
+                        class="img-fluid"
+                        style="max-height: 78vh; object-fit: contain;"
+                    >
+                    <p id="lightboxCaption" class="small text-light mt-2 mb-0 d-none"></p>
+                </div>
+                <div class="modal-footer border-secondary justify-content-between py-2">
+                    <button type="button" id="lightboxPrev" class="btn btn-outline-light btn-sm">&larr; Назад</button>
+                    <button type="button" id="lightboxNext" class="btn btn-outline-light btn-sm">Вперед &rarr;</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-kenU1KFdBIe4zVF0s0G1M5b4hcpxyD9F7jL+jjXkk+Q2h455rYXK/7HAuoJl+0I4"
         crossorigin="anonymous"></script>
+
+    <script>
+        (() => {
+            const triggers = Array.from(document.querySelectorAll(".js-lightbox-trigger"));
+            if (!triggers.length) return;
+
+            const modalEl = document.getElementById("photoLightboxModal");
+            const imageEl = document.getElementById("lightboxImage");
+            const captionEl = document.getElementById("lightboxCaption");
+            const counterEl = document.getElementById("lightboxCounter");
+            const prevBtn = document.getElementById("lightboxPrev");
+            const nextBtn = document.getElementById("lightboxNext");
+
+            const modal = new bootstrap.Modal(modalEl);
+            const photos = triggers.map((btn) => ({
+                src: btn.dataset.fullSrc,
+                caption: btn.dataset.caption || "",
+            }));
+
+            let currentIndex = 0;
+
+            function showPhoto(index) {
+                currentIndex = (index + photos.length) % photos.length;
+                const photo = photos[currentIndex];
+
+                imageEl.src = photo.src;
+                imageEl.alt = photo.caption || "Фото галереї";
+                captionEl.textContent = photo.caption;
+                captionEl.classList.toggle("d-none", !photo.caption);
+                counterEl.textContent = `${currentIndex + 1} / ${photos.length}`;
+            }
+
+            if (photos.length <= 1) {
+                prevBtn.classList.add("d-none");
+                nextBtn.classList.add("d-none");
+            }
+
+            triggers.forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    showPhoto(Number(btn.dataset.index));
+                    modal.show();
+                });
+            });
+
+            prevBtn.addEventListener("click", () => showPhoto(currentIndex - 1));
+            nextBtn.addEventListener("click", () => showPhoto(currentIndex + 1));
+
+            document.addEventListener("keydown", (event) => {
+                if (!modalEl.classList.contains("show")) return;
+                if (event.key === "ArrowLeft") showPhoto(currentIndex - 1);
+                if (event.key === "ArrowRight") showPhoto(currentIndex + 1);
+            });
+        })();
+    </script>
 </body>
 </html>
