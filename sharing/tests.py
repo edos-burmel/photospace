@@ -86,3 +86,46 @@ class PublicGalleryAccessTest(TestCase):
         response = self.client.get(url)
 
         self.assertEqual(response.status_code, 404)
+
+
+class SharingOwnerActionsTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user(
+            username="John",
+            password="john-pass-123",
+        )
+        cls.other_user = User.objects.create_user(
+            username="Jack",
+            password="jack-pass-123",
+        )
+        cls.gallery_preview = Gallery.objects.create(owner=cls.owner, is_public=False)
+
+    def test_owner_toggle_public(self):
+        self.client.force_login(self.owner)
+        url = reverse(
+            "sharing:toggle_public",
+            kwargs={"gallery_id": self.gallery_preview.pk},
+        )
+        response = self.client.post(url)
+
+        self.assertRedirects(
+            response, f"{self.gallery_preview.get_absolute_url()}#sharing"
+        )
+        self.gallery_preview.refresh_from_db()
+        self.assertTrue(self.gallery_preview.is_public)
+
+    def test_regenerate_token(self):
+        self.client.force_login(self.owner)
+        old_token = self.gallery_preview.public_token
+        url = reverse(
+            "sharing:regenerate_token", kwargs={"gallery_id": self.gallery_preview.pk}
+        )
+        response = self.client.post(url)
+
+        self.assertRedirects(
+            response, f"{self.gallery_preview.get_absolute_url()}#sharing"
+        )
+
+        self.gallery_preview.refresh_from_db()
+        self.assertNotEqual(self.gallery_preview.public_token, old_token)
