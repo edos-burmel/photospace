@@ -129,3 +129,41 @@ class SharingOwnerActionsTest(TestCase):
 
         self.gallery_preview.refresh_from_db()
         self.assertNotEqual(self.gallery_preview.public_token, old_token)
+
+    def _owner_action_urls(self):
+        return [
+            reverse(
+                "sharing:toggle_public",
+                kwargs={"gallery_id": self.gallery_preview.pk},
+            ),
+            reverse(
+                "sharing:regenerate_token",
+                kwargs={"gallery_id": self.gallery_preview.pk},
+            ),
+        ]
+
+    def test_other_user_cannot_change_sharing(self):
+        self.client.force_login(self.other_user)
+        old_token = self.gallery_preview.public_token
+
+        for url in self._owner_action_urls():
+            with self.subTest(url=url):
+                response = self.client.post(url)
+                self.assertEqual(response.status_code, 404)
+                self.gallery_preview.refresh_from_db()
+                self.assertFalse(self.gallery_preview.is_public)
+                self.assertEqual(self.gallery_preview.public_token, old_token)
+
+    def test_anonymous_post_redirects_to_login(self):
+        for url in self._owner_action_urls():
+            with self.subTest(url=url):
+                response = self.client.post(url)
+                expected_url = f"{reverse('login')}?next={url}"
+                self.assertRedirects(response, expected_url)
+
+    def test_authenticated_get_returns_405(self):
+        self.client.force_login(self.owner)
+        for url in self._owner_action_urls():
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 405)
