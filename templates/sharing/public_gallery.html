@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow"/>
+    <title>{{ gallery.title }} — PhotoSpace</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65" crossorigin="anonymous">
+</head>
+<body>
+    <main class="container py-4">
+    {% if is_owner_preview %}
+    <div class="alert alert-warning d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-4" role="alert">
+        <div>
+            <strong>Режим чернетки:</strong> ця галерея наразі прихована від клієнтів і доступна лише вам.
+        </div>
+        <a href="{{ gallery.get_absolute_url }}" class="btn btn-sm btn-warning text-nowrap">
+            &larr; Повернутися до керування
+        </a>
+    </div>   
+    {% endif %}
+    <header class="mb-5 text-center">
+        {% if gallery.cover %}
+        <div class="mb-4 overflow-hidden rounded-3 shadow-sm">
+            <img
+                src="{{ gallery.cover.image.url }}"
+                alt="{{ gallery.title }}"
+                style="width: 100%; max-height: 420px; object-fit: cover; object-position: center 20%;"
+            >
+        </div>
+        {% endif %}
+
+        <h1 class="display-5 fw-bold mb-2">{{ gallery.title }}</h1>
+
+        {% if gallery.event_date %}
+            <p class="text-muted mb-3">{{ gallery.event_date|date:"d.m.Y" }}</p>
+        {% endif %}
+
+        {% if gallery.description %}
+            <div class="text-muted mx-auto mb-4" style="max-width: 650px;">
+                {{ gallery.description|linebreaks }}
+            </div>
+        {% endif %}
+
+        <div class="d-flex flex-wrap justify-content-center align-items-center gap-3 small text-muted">
+            <span>
+                Фотограф: <strong class="text-dark">{{ gallery.owner.get_full_name|default:gallery.owner.username }}</strong>
+            </span>
+        
+        {% if gallery.owner.profile.instagram %}
+        <span>&bull;</span>
+        <a
+            href="{{ gallery.owner.profile.instagram }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-decoration-none link-secondary"
+        >
+            Instagram
+        </a>
+        {% endif %}
+
+        {% if gallery.owner.profile.website %}
+        <span>&bull;</span>
+        <a
+            href="{{ gallery.owner.profile.website }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-decoration-none link-secondary"
+        >
+            Вебсайт
+        </a>
+        {% endif %}
+        </div>
+    </header>
+
+    <section aria-label="Фотографії галереї">
+        <div class="row g-3">
+            {% for photo in photos %}
+            <div class="col-6 col-md-4 col-lg-3">
+                <div class="card h-100 border-0 shadow-sm overflow-hidden">
+                    <button
+                        type="button"
+                        class="btn p-0 border-0 w-100 text-start js-lightbox-trigger"
+                        data-full-src="{{ photo.image.url }}"
+                        data-caption="{{ photo.caption }}"
+                        data-index="{{ forloop.counter0 }}"
+                        aria-label="Відкрити фото {{ forloop.counter }}"
+                    >
+                        <img
+                            src="{% if photo.thumbnail %}{{ photo.thumbnail.url }}{% else %}{{ photo.image.url }}{% endif %}"
+                            alt="{{ photo.caption|default:gallery.title }}"
+                            loading="lazy"
+                            class="w-100 d-block"
+                            style="height: 240px; object-fit: cover; object-position: center 20%;"
+                        >
+                    </button>
+                    {% if photo.caption %}
+                    <div class="card-body py-2 px-3">
+                        <p class="small text-muted mb-0 text-truncate" title="{{ photo.caption }}">
+                            {{ photo.caption }}
+                        </p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12 text-center py-5">
+                <p class="text-muted mb-0">У цій галереї ще немає жодного фото.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    </main>
+
+    <footer class="border-top py-4 mt-5 text-center text-muted small">
+        <div class="container">
+            PhotoSpace
+        </div>
+    </footer>
+
+    <div class="modal fade" id="photoLightboxModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-xl">
+            <div class="modal-content bg-dark text-white border-0">
+                <div class="modal-header border-secondary py-2">
+                    <span id="lightboxCounter" class="small text-light"></span>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Закрити"></button>
+                </div>
+                <div class="modal-body text-center p-2">
+                    <img
+                        id="lightboxImage"
+                        src=""
+                        alt=""
+                        class="img-fluid"
+                        style="max-height: 78vh; object-fit: contain;"
+                    >
+                    <p id="lightboxCaption" class="small text-light mt-2 mb-0 d-none"></p>
+                </div>
+                <div class="modal-footer border-secondary justify-content-between py-2">
+                    <button type="button" id="lightboxPrev" class="btn btn-outline-light btn-sm">&larr; Назад</button>
+                    <button type="button" id="lightboxNext" class="btn btn-outline-light btn-sm">Вперед &rarr;</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-kenU1KFdBIe4zVF0s0G1M5b4hcpxyD9F7jL+jjXkk+Q2h455rYXK/7HAuoJl+0I4"
+        crossorigin="anonymous"></script>
+
+    <script>
+        (() => {
+            const triggers = Array.from(document.querySelectorAll(".js-lightbox-trigger"));
+            if (!triggers.length) return;
+
+            const modalEl = document.getElementById("photoLightboxModal");
+            const imageEl = document.getElementById("lightboxImage");
+            const captionEl = document.getElementById("lightboxCaption");
+            const counterEl = document.getElementById("lightboxCounter");
+            const prevBtn = document.getElementById("lightboxPrev");
+            const nextBtn = document.getElementById("lightboxNext");
+
+            const modal = new bootstrap.Modal(modalEl);
+            const photos = triggers.map((btn) => ({
+                src: btn.dataset.fullSrc,
+                caption: btn.dataset.caption || "",
+            }));
+
+            let currentIndex = 0;
+
+            function showPhoto(index) {
+                currentIndex = (index + photos.length) % photos.length;
+                const photo = photos[currentIndex];
+
+                imageEl.src = photo.src;
+                imageEl.alt = photo.caption || "Фото галереї";
+                captionEl.textContent = photo.caption;
+                captionEl.classList.toggle("d-none", !photo.caption);
+                counterEl.textContent = `${currentIndex + 1} / ${photos.length}`;
+            }
+
+            if (photos.length <= 1) {
+                prevBtn.classList.add("d-none");
+                nextBtn.classList.add("d-none");
+            }
+
+            triggers.forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    showPhoto(Number(btn.dataset.index));
+                    modal.show();
+                });
+            });
+
+            prevBtn.addEventListener("click", () => showPhoto(currentIndex - 1));
+            nextBtn.addEventListener("click", () => showPhoto(currentIndex + 1));
+
+            document.addEventListener("keydown", (event) => {
+                if (!modalEl.classList.contains("show")) return;
+                if (event.key === "ArrowLeft") showPhoto(currentIndex - 1);
+                if (event.key === "ArrowRight") showPhoto(currentIndex + 1);
+            });
+        })();
+    </script>
+</body>
+</html>

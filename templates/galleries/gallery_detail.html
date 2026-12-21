@@ -1,118 +1,562 @@
 {% extends "base.html" %}
 
-
 {% block title %}{{ gallery.title }} — PhotoSpace{% endblock %}
 
-
 {% block content %}
-    <a href="{% url 'galleries:list' %}" class="btn btn-link ps-0 mb-2">
-    &larr; До списку галерей
+<div class="mb-3">
+    <a href="{% url 'galleries:list' %}" class="btn btn-link ps-0 text-decoration-none">
+        &larr; До списку галерей
     </a>
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div class="d-flex align-items-center gap-2">
-            <h1 class="mb-0">{{ gallery.title }}</h1>
+</div>
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+    <div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <h1 class="h2 mb-0">{{ gallery.title }}</h1>
             {% if gallery.is_public %}
                 <span class="badge bg-success">Публічна</span>
             {% else %}
                 <span class="badge bg-secondary">Чернетка</span>
             {% endif %}
         </div>
+        {% if gallery.event_date %}
+            <p class="text-muted small mb-0 mt-1">Дата зйомки: {{ gallery.event_date|date:"d.m.Y" }}</p>
+        {% endif %}
+    </div>
 
-        <div class="d-flex gap-2">
-            <a href="{% url 'galleries:update' gallery.pk %}" class="btn btn-outline-dark btn-sm">Редагувати</a>
-            <a href="{% url 'galleries:delete' gallery.pk %}" class="btn btn-outline-danger btn-sm">Видалити</a>
+    <div class="d-flex gap-2">
+        <a
+            href="{% url 'sharing:public_detail' gallery.public_token %}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-outline-dark btn-sm"
+        >
+            Переглянути як клієнт &nearr;
+        </a>
+    </div>
+</div>
+
+<!-- 4 вкладки керування галереєю -->
+<ul class="nav nav-tabs mb-4" id="galleryTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button
+            class="nav-link active"
+            id="photos-tab"
+            data-bs-toggle="tab"
+            data-bs-target="#photos"
+            type="button"
+            role="tab"
+            aria-controls="photos"
+            aria-selected="true"
+        >
+            Фотографії
+            <span class="badge rounded-pill text-bg-secondary ms-1">{{ photos|length }}</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button
+            class="nav-link"
+            id="upload-tab"
+            data-bs-toggle="tab"
+            data-bs-target="#upload"
+            type="button"
+            role="tab"
+            aria-controls="upload"
+            aria-selected="false"
+        >
+            Завантаження
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button
+            class="nav-link"
+            id="sharing-tab"
+            data-bs-toggle="tab"
+            data-bs-target="#sharing"
+            type="button"
+            role="tab"
+            aria-controls="sharing"
+            aria-selected="false"
+        >
+            Доступ для клієнта
+            <span class="badge rounded-pill ms-1 {% if gallery.is_public %}text-bg-success{% else %}text-bg-secondary{% endif %}">
+                {% if gallery.is_public %}Увімкнено{% else %}Чернетка{% endif %}
+            </span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button
+            class="nav-link"
+            id="settings-tab"
+            data-bs-toggle="tab"
+            data-bs-target="#settings"
+            type="button"
+            role="tab"
+            aria-controls="settings"
+            aria-selected="false"
+        >
+            Налаштування
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="galleryTabsContent">
+    <!-- 1. Вкладка: Фотографії -->
+    <div class="tab-pane fade show active" id="photos" role="tabpanel" aria-labelledby="photos-tab" tabindex="0">
+        <div class="row g-3">
+            {% for photo in photos %}
+            <div class="col-6 col-md-4 col-lg-3">
+                <div class="card h-100 shadow-sm position-relative">
+                    {% if gallery.cover_id == photo.id %}
+                        <span class="badge bg-primary position-absolute top-0 start-0 m-2">
+                            Обкладинка
+                        </span>
+                    {% endif %}
+                    <a href="{{ photo.image.url }}" target="_blank" rel="noopener noreferrer">
+                        <img
+                            src="{% if photo.thumbnail %}{{ photo.thumbnail.url }}{% else %}{{ photo.image.url }}{% endif %}"
+                            class="card-img-top"
+                            alt="{{ photo.caption|default:gallery.title }}"
+                            loading="lazy"
+                            style="height: 220px; object-fit: cover; object-position: center 20%;"
+                        >
+                    </a>
+                    <div class="card-body py-2 px-3">
+                        <p class="small mb-1 text-truncate {% if not photo.caption %}text-muted fst-italic{% endif %}" title="{{ photo.caption }}">
+                            {{ photo.caption|default:"Без підпису" }}
+                        </p>
+                        <span class="text-muted small">Позиція: {{ photo.order }}</span>
+                    </div>
+                    <div class="card-footer bg-transparent d-flex flex-wrap align-items-center gap-1 py-2">
+                        {% if gallery.cover_id != photo.id %}
+                            <form action="{% url 'photos:set_cover' photo.id %}" method="post">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-outline-secondary btn-sm" title="Зробити обкладинкою">
+                                    Обкладинка
+                                </button>
+                            </form>
+                        {% endif %}
+                        <button
+                            type="button"
+                            class="btn btn-outline-primary btn-sm js-edit-photo-btn"
+                            data-bs-toggle="modal"
+                            data-bs-target="#editPhotoModal"
+                            data-action="{% url 'photos:update' photo.id %}"
+                            data-caption="{{ photo.caption }}"
+                            data-order="{{ photo.order }}"
+                        >
+                            Редагувати
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-outline-danger btn-sm ms-auto js-delete-photo-btn"
+                            data-bs-toggle="modal"
+                            data-bs-target="#deletePhotoModal"
+                            data-action="{% url 'photos:delete' photo.id %}"
+                        >
+                            Видалити
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <div class="text-center py-5 border rounded-3 bg-light">
+                    <p class="text-muted mb-3">У цій галереї ще немає жодного фото.</p>
+                    <button type="button" class="btn btn-primary btn-sm" id="goToUploadBtn">
+                        Завантажити перші фото
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
         </div>
     </div>
-    <div class="mb-4">
-        <form action="{% url 'photos:upload' gallery.id %}" method="post" enctype="multipart/form-data">
-            {% csrf_token %}
-            <div class="mb-3">
-            {{ upload_form.images.label_tag }}
-            {{ upload_form.images }}
+
+    <!-- 2. Вкладка: Завантаження -->
+    <div class="tab-pane fade" id="upload" role="tabpanel" aria-labelledby="upload-tab" tabindex="0">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h2 class="h5 mb-2">Завантажити фотографії</h2>
+                <p class="text-muted small mb-3">
+                    Максимум <strong>{{ max_files_per_upload }}</strong> файлів за раз,
+                    розмір кожного файлу — до <strong>{{ max_file_size_mb }} МБ</strong>.
+                    Мініатюри створюються автоматично.
+                </p>
+
+                <form
+                    action="{% url 'photos:upload' gallery.id %}"
+                    method="post"
+                    enctype="multipart/form-data"
+                    id="photoUploadForm"
+                >
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        {{ upload_form.images.label_tag }}
+                        {{ upload_form.images }}
+                        <div class="form-text" id="selectedFilesInfo">Оберіть одне або кілька зображень.</div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" id="uploadSubmitBtn">
+                        <span class="spinner-border spinner-border-sm me-2 d-none" id="uploadSpinner" role="status" aria-hidden="true"></span>
+                        <span id="uploadBtnText">Завантажити фото</span>
+                    </button>
+                </form>
             </div>
-            <button type="submit" class="btn btn-primary">Завантажити</button>
-        </form>
+        </div>
     </div>
-    <div class="row g-3">
-        {% for photo in photos %}
-        <div class="col-6 col-md-4 col-lg-3">
-            <div class="card h-100 position-relative">
-                {% if gallery.cover_id == photo.id %}
-                    <span class="badge bg-primary position-absolute top-0 start-0 m-2">
-                        Обкладинка
-                    </span>
-                {% endif %}
-                <a href="{{ photo.image.url }}" target="_blank" rel="noopener noreferrer">
-                    <img
-                        src="{% if photo.thumbnail %}{{ photo.thumbnail.url }}{% else %}{{ photo.image.url }}{% endif %}"
-                        class="card-img-top"
-                        alt="{{ photo.caption|default:gallery.title }}"
-                        loading="lazy"
-                        style="height: 220px; object-fit: cover; object-position: center 20%;"
-                    >
-                </a>
-                <div class="card-body p-2">
-                    <form action="{% url 'photos:update' photo.id %}" method="post">
-                        {% csrf_token %}
-                        <div class="mb-2">
-                            <input type="text"
-                            name="caption"
-                            value="{{ photo.caption }}"
-                            maxlength="255"
-                            class="form-control form-control-sm"
-                            placeholder="Підпис до фото"
-                            >
+
+    <!-- 3. Вкладка: Доступ для клієнта -->
+    <div class="tab-pane fade" id="sharing" role="tabpanel" aria-labelledby="sharing-tab" tabindex="0">
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-body p-4">
+                        <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-3">
+                            <div>
+                                <h2 class="h5 mb-1">Публічний доступ</h2>
+                                <p class="text-muted small mb-0">
+                                    {% if gallery.is_public %}
+                                        Галерея відкрита — клієнт може переглядати фото за посиланням нижче без реєстрації.
+                                    {% else %}
+                                        Галерея в режимі чернетки — клієнти отримають 404. Ви все одно можете переглянути її у режимі прев'ю.
+                                    {% endif %}
+                                </p>
+                            </div>
+                            <form action="{% url 'sharing:toggle_public' gallery.id %}" method="post" class="text-nowrap">
+                                {% csrf_token %}
+                                {% if gallery.is_public %}
+                                    <button type="submit" class="btn btn-outline-secondary">
+                                        Перевести в чернетку
+                                    </button>
+                                {% else %}
+                                    <button type="submit" class="btn btn-success">
+                                        Відкрити доступ
+                                    </button>
+                                {% endif %}
+                            </form>
                         </div>
-                        <div class="d-flex gap-2">
-                            <input type="number"
-                            name="order"
-                            value="{{ photo.order }}"
-                            min="0"
-                            class="form-control form-control-sm"
-                            style="width: 80px;"
-                            aria-label="Позиція"
-                            required
+
+                        <hr>
+
+                        <label for="publicUrlInput" class="form-label fw-semibold">Посилання для клієнта</label>
+                        <div class="input-group mb-3">
+                            <input
+                                type="text"
+                                id="publicUrlInput"
+                                class="form-control bg-light"
+                                value="{{ public_url }}"
+                                readonly
                             >
-                            <button type="submit" class="btn btn-outline-primary btn-sm flex-grow-1">
-                                Зберегти
+                            <button type="button" class="btn btn-outline-dark" id="copyPublicUrlBtn">
+                                Копіювати
                             </button>
                         </div>
-                    </form>
+
+                        <div class="d-flex flex-wrap gap-2">
+                            <a
+                                href="{% url 'sharing:public_detail' gallery.public_token %}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="btn btn-dark btn-sm"
+                            >
+                                {% if gallery.is_public %}
+                                    Відкрити клієнтську галерею &nearr;
+                                {% else %}
+                                    Прев'ю клієнтського режиму &nearr;
+                                {% endif %}
+                            </a>
+                        </div>
+                    </div>
                 </div>
-                <div class="card-footer bg-transparent d-flex align-items-center gap-2">
-                    {% if gallery.cover_id != photo.id %}
-                        <form action="{% url 'photos:set_cover' photo.id %}" method="post">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-outline-secondary btn-sm">Обкладинка</button>
-                        </form>
-                    {% endif %}
-                    <form
-                        action="{% url 'photos:delete' photo.id %}"
-                        method="post"
-                        class="ms-auto"
-                        onsubmit="return confirm('Видалити це фото?');"
-                    >
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-outline-danger btn-sm">Видалити</button>
-                    </form>
+
+                <div class="card border-warning shadow-sm">
+                    <div class="card-body p-4 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
+                        <div>
+                            <h3 class="h6 mb-1">Оновити посилання (перегенерація токена)</h3>
+                            <p class="text-muted small mb-0">
+                                Якщо ви випадково надіслали посилання не тому клієнту — згенеруйте нове. Старе посилання миттєво перестане працювати.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            class="btn btn-outline-warning text-dark text-nowrap"
+                            data-bs-toggle="modal"
+                            data-bs-target="#regenerateTokenModal"
+                        >
+                            Нове посилання
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
-        {% empty %}
-            <p class="text-muted">У цій галереї ще немає жодного фото.</p>
-        {% endfor %}
     </div>
-    <div class="card mt-4">
-        <div class="card-body">
-            {% if gallery.description %}
-                {{ gallery.description|linebreaks }}
-            {% else %}
-                <p class="text-muted mb-0">Опис не додано</p>
-            {% endif %}
-            {% if gallery.event_date %}
-                <p class="text-muted mb-0">Дата зйомки: {{ gallery.event_date|date:"d.m.Y" }}</p>
-            {% endif %}
-            <p class="text-muted mb-0">Створено: {{ gallery.created_at|date:"d.m.Y H:i" }}</p>
+
+    <!-- 4. Вкладка: Налаштування -->
+    <div class="tab-pane fade" id="settings" role="tabpanel" aria-labelledby="settings-tab" tabindex="0">
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card shadow-sm mb-4">
+                    <div class="card-body p-4">
+                        <h2 class="h5 mb-3">Основні параметри галереї</h2>
+                        <form action="{% url 'galleries:update' gallery.pk %}" method="post">
+                            {% csrf_token %}
+                            {% for field in settings_form %}
+                                <div class="mb-3">
+                                    <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                                    {{ field }}
+                                    {% if field.errors %}
+                                        <div class="text-danger small mt-1">{{ field.errors }}</div>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                            <button type="submit" class="btn btn-dark">Зберегти налаштування</button>
+                        </form>
+                        <hr class="my-4">
+                        <div class="text-muted small">
+                            <div>Створено: {{ gallery.created_at|date:"d.m.Y H:i" }}</div>
+                            <div>Останнє оновлення: {{ gallery.updated_at|date:"d.m.Y H:i" }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card border-danger shadow-sm">
+                    <div class="card-header bg-danger text-white fw-semibold">
+                        Danger Zone
+                    </div>
+                    <div class="card-body p-4 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
+                        <div>
+                            <h3 class="h6 mb-1">Видалити галерею</h3>
+                            <p class="text-muted small mb-0">
+                                Галерея «{{ gallery.title }}» та всі її фотографії будуть видалені без можливості відновлення.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            class="btn btn-danger text-nowrap"
+                            data-bs-toggle="modal"
+                            data-bs-target="#deleteGalleryModal"
+                        >
+                            Видалити галерею
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
+</div>
+
+<!-- Спільна модалка редагування фото -->
+<div class="modal fade" id="editPhotoModal" tabindex="-1" aria-labelledby="editPhotoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" id="editPhotoForm" action="">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="editPhotoModalLabel">Редагувати фото</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрити"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label for="editPhotoCaption" class="form-label">Підпис до фото</label>
+                        <input
+                            type="text"
+                            name="caption"
+                            id="editPhotoCaption"
+                            maxlength="255"
+                            class="form-control"
+                            placeholder="Необов'язковий підпис"
+                        >
+                    </div>
+                    <div class="mb-0">
+                        <label for="editPhotoOrder" class="form-label">Позиція в галереї</label>
+                        <input
+                            type="number"
+                            name="order"
+                            id="editPhotoOrder"
+                            min="0"
+                            class="form-control"
+                            required
+                        >
+                        <div class="form-text">Менше число показується раніше (0 — на початку).</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Скасувати</button>
+                    <button type="submit" class="btn btn-primary">Зберегти</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Спільна модалка видалення фото -->
+<div class="modal fade" id="deletePhotoModal" tabindex="-1" aria-labelledby="deletePhotoModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" id="deletePhotoForm" action="">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="deletePhotoModalLabel">Видалити фото?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрити"></button>
+                </div>
+                <div class="modal-body">
+                    Фотографію буде остаточно видалено з галереї та диска.
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Скасувати</button>
+                    <button type="submit" class="btn btn-danger">Видалити</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка перегенерації токена -->
+<div class="modal fade" id="regenerateTokenModal" tabindex="-1" aria-labelledby="regenerateTokenModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form action="{% url 'sharing:regenerate_token' gallery.id %}" method="post">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5" id="regenerateTokenModalLabel">Згенерувати нове посилання?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрити"></button>
+                </div>
+                <div class="modal-body">
+                    Поточне публічне посилання перестане працювати. Клієнтам, яким ви його вже надіслали, доведеться передати нове.
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Скасувати</button>
+                    <button type="submit" class="btn btn-warning">Оновити посилання</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Модалка видалення всієї галереї (Danger Zone) -->
+<div class="modal fade" id="deleteGalleryModal" tabindex="-1" aria-labelledby="deleteGalleryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form action="{% url 'galleries:delete' gallery.pk %}" method="post">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5 text-danger" id="deleteGalleryModalLabel">Видалити галерею?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрити"></button>
+                </div>
+                <div class="modal-body">
+                    Ви впевнені, що хочете назавжди видалити галерею <strong>«{{ gallery.title }}»</strong> разом з усіма фотографіями?
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Скасувати</button>
+                    <button type="submit" class="btn btn-danger">Так, видалити назавжди</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (() => {
+        // 1. Підтримка URL-якорів (#photos, #upload, #sharing, #settings)
+        function activateTabFromHash() {
+            const hash = window.location.hash;
+            if (!hash) return;
+            const trigger = document.querySelector(`#galleryTabs button[data-bs-target="${hash}"]`);
+            if (trigger) {
+                bootstrap.Tab.getOrCreateInstance(trigger).show();
+            }
+        }
+
+        activateTabFromHash();
+        window.addEventListener("hashchange", activateTabFromHash);
+
+        document.querySelectorAll('#galleryTabs button[data-bs-toggle="tab"]').forEach((tabBtn) => {
+            tabBtn.addEventListener("shown.bs.tab", (event) => {
+                const target = event.target.getAttribute("data-bs-target");
+                if (target) {
+                    history.replaceState(null, "", target);
+                }
+            });
+        });
+
+        const goToUploadBtn = document.getElementById("goToUploadBtn");
+        if (goToUploadBtn) {
+            goToUploadBtn.addEventListener("click", () => {
+                const uploadTab = document.getElementById("upload-tab");
+                if (uploadTab) bootstrap.Tab.getOrCreateInstance(uploadTab).show();
+            });
+        }
+
+        // 2. Спільна модалка редагування фото
+        const editPhotoForm = document.getElementById("editPhotoForm");
+        const editPhotoCaption = document.getElementById("editPhotoCaption");
+        const editPhotoOrder = document.getElementById("editPhotoOrder");
+
+        document.querySelectorAll(".js-edit-photo-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                editPhotoForm.action = btn.dataset.action;
+                editPhotoCaption.value = btn.dataset.caption || "";
+                editPhotoOrder.value = btn.dataset.order || "0";
+            });
+        });
+
+        // 3. Спільна модалка видалення фото
+        const deletePhotoForm = document.getElementById("deletePhotoForm");
+        document.querySelectorAll(".js-delete-photo-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                deletePhotoForm.action = btn.dataset.action;
+            });
+        });
+
+        // 4. Лічильник обраних файлів + спіннер захисту від подвійного завантаження
+        const uploadForm = document.getElementById("photoUploadForm");
+        const fileInput = uploadForm ? uploadForm.querySelector('input[type="file"]') : null;
+        const selectedFilesInfo = document.getElementById("selectedFilesInfo");
+        const uploadSubmitBtn = document.getElementById("uploadSubmitBtn");
+        const uploadSpinner = document.getElementById("uploadSpinner");
+        const uploadBtnText = document.getElementById("uploadBtnText");
+
+        if (fileInput && selectedFilesInfo) {
+            fileInput.addEventListener("change", () => {
+                const count = fileInput.files ? fileInput.files.length : 0;
+                selectedFilesInfo.textContent = count > 0
+                    ? `Обрано файлів: ${count}`
+                    : "Оберіть одне або кілька зображень.";
+            });
+        }
+
+        if (uploadForm && uploadSubmitBtn) {
+            uploadForm.addEventListener("submit", () => {
+                uploadSubmitBtn.disabled = true;
+                uploadSpinner.classList.remove("d-none");
+                uploadBtnText.textContent = "Завантаження та створення мініатюр…";
+            });
+        }
+
+        // 5. Копіювання публічного посилання в буфер обміну
+        const copyBtn = document.getElementById("copyPublicUrlBtn");
+        const publicUrlInput = document.getElementById("publicUrlInput");
+
+        if (copyBtn && publicUrlInput) {
+            copyBtn.addEventListener("click", async () => {
+                const url = publicUrlInput.value;
+                try {
+                    await navigator.clipboard.writeText(url);
+                } catch {
+                    publicUrlInput.select();
+                    document.execCommand("copy");
+                }
+                const originalText = copyBtn.textContent;
+                copyBtn.textContent = "Скопійовано!";
+                copyBtn.classList.replace("btn-outline-dark", "btn-success");
+                setTimeout(() => {
+                    copyBtn.textContent = originalText;
+                    copyBtn.classList.replace("btn-success", "btn-outline-dark");
+                }, 2000);
+            });
+        }
+    })();
+</script>
 {% endblock %}
