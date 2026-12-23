@@ -87,6 +87,16 @@ class PublicGalleryAccessTest(TestCase):
 
         self.assertEqual(response.status_code, 404)
 
+    def test_other_user_can_view_public_gallery(self):
+        self.client.force_login(self.other_user)
+        url = reverse(
+            "sharing:public_detail",
+            kwargs={"public_token": self.gallery.public_token},
+        )
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["is_owner_preview"])
+
 
 class SharingOwnerActionsTest(TestCase):
     @classmethod
@@ -167,3 +177,54 @@ class SharingOwnerActionsTest(TestCase):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 405)
+
+    def test_toggle_public_false_hides_gallery_from_guest(self):
+        self.client.force_login(self.owner)
+        self.gallery_preview.is_public = True
+        self.gallery_preview.save(update_fields=["is_public"])
+        toggle_url = reverse(
+            "sharing:toggle_public",
+            kwargs={"gallery_id": self.gallery_preview.pk},
+        )
+        public_url = reverse(
+            "sharing:public_detail",
+            kwargs={"public_token": self.gallery_preview.public_token},
+        )
+        self.client.post(toggle_url)
+        self.gallery_preview.refresh_from_db()
+        self.assertFalse(self.gallery_preview.is_public)
+
+        self.client.logout()
+
+        guest_responce = self.client.get(public_url)
+        self.assertEqual(guest_responce.status_code, 404)
+
+    def test_regenerate_token_invalidates_old_url(self):
+        self.client.force_login(self.owner)
+        self.gallery_preview.is_public = True
+        self.gallery_preview.save(update_fields=["is_public"])
+        old_token = self.gallery_preview.public_token
+
+        url = reverse(
+            "sharing:regenerate_token", kwargs={"gallery_id": self.gallery_preview.pk}
+        )
+        self.client.post(url)
+        self.gallery_preview.refresh_from_db()
+        self.assertNotEqual(self.gallery_preview.public_token, old_token)
+
+        self.client.logout()
+
+        public_url = reverse(
+            "sharing:public_detail",
+            kwargs={"public_token": old_token},
+        )
+        new_public_url = reverse(
+            "sharing:public_detail",
+            kwargs={"public_token": self.gallery_preview.public_token},
+        )
+        response_old = self.client.get(public_url)
+        response_new = self.client.get(new_public_url)
+
+        self.assertEqual(response_old.status_code, 404)
+
+        self.assertEqual(response_new.status_code, 200)

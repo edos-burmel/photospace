@@ -2,25 +2,17 @@ import uuid
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from galleries.models import Gallery
 
+from .services import get_accessible_gallery
+
 
 def public_gallery_detail(request, public_token):
-    queryset = Gallery.objects.select_related("owner", "owner__profile", "cover")
-    access_filter = Q(is_public=True)
+    gallery = get_accessible_gallery(request, public_token)
 
-    if request.user.is_authenticated:
-        access_filter |= Q(owner=request.user)
-
-    gallery = get_object_or_404(
-        queryset,
-        access_filter,
-        public_token=public_token,
-    )
     photos = gallery.photos.all()
     is_owner_preview = not gallery.is_public
     context = {

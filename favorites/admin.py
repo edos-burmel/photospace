@@ -12,3 +12,4 @@ class FavoriteAdmin(admin.ModelAdmin):
     ]
     list_select_related = ["photo"]
     readonly_fields = ["visitor_token", "created_at"]
+    raw_id_fields = ["photo"]
