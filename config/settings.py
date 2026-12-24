@@ -165,3 +165,9 @@ LOGIN_REDIRECT_URL = "accounts:dashboard"
 MESSAGE_TAGS = {
     messages.ERROR: "danger",
 }
+
+USE_HTTPS_COOKIES = os.getenv("USE_HTTPS_COOKIES", "False").lower() in (
+    "true",
+    "1",
+    "t",
+)
