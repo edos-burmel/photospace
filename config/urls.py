@@ -28,6 +28,7 @@ urlpatterns = [
     path("galleries/", include("galleries.urls")),
     path("photos/", include("photos.urls")),
     path("g/", include("sharing.urls")),
+    path("favorites/", include("favorites.urls")),
 ]
 
 if settings.DEBUG:
