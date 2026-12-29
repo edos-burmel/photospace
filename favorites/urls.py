@@ -10,4 +10,14 @@ urlpatterns = [
         views.toggle_favorite,
         name="toggle_favorite",
     ),
+    path(
+        "<uuid:public_token>/<int:photo_id>/download/",
+        views.download_photo,
+        name="download_photo",
+    ),
+    path(
+        "<uuid:public_token>/download-zip/",
+        views.download_gallery_zip,
+        name="download_gallery_zip",
+    ),
 ]

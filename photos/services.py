@@ -1,7 +1,16 @@
+import logging
+import shutil
+import tempfile
+import zipfile
 from io import BytesIO
+from pathlib import Path
 
 from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
+
+logger = logging.getLogger(__name__)
+
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
 
 def generate_thumbnail(image_field, max_size=(600, 600)):
@@ -39,3 +48,57 @@ def generate_thumbnail(image_field, max_size=(600, 600)):
     finally:
         if hasattr(image_field, "seek"):
             image_field.seek(0)
+
+
+def build_photos_zip(photos):
+    tmp_file = tempfile.SpooledTemporaryFile(max_size=10 * 1024 * 1024, mode="w+b")
+
+    try:
+        with zipfile.ZipFile(tmp_file, "w", compression=zipfile.ZIP_STORED) as myzip:
+            added = 0
+            skipped = 0
+
+            for photo in photos:
+                if not photo.image.name:
+                    skipped += 1
+                    logger.warning(
+                        "Skipping photo with empty image field: gallery_id=%s, photo_id=%s",
+                        photo.gallery_id,
+                        photo.pk,
+                    )
+                    continue
+
+                ext = Path(photo.image.name).suffix.lower()
+                if ext not in ALLOWED_EXTENSIONS:
+                    skipped += 1
+                    logger.warning(
+                        "Skipping photo with disallowed extension: gallery_id=%s, photo_id=%s, ext=%s, name=%s",
+                        photo.gallery_id,
+                        photo.pk,
+                        ext,
+                        photo.image.name,
+                    )
+                    continue
+                entry_name = f"photo-{added + 1:03d}{ext}"
+                try:
+                    with (
+                        photo.image.open("rb") as src,
+                        myzip.open(entry_name, mode="w") as dst,
+                    ):
+                        shutil.copyfileobj(src, dst)
+                except FileNotFoundError:
+                    skipped += 1
+                    logger.warning(
+                        "Skipping missing photo file: gallery_id=%s, photo_id=%s, name=%s",
+                        photo.gallery_id,
+                        photo.pk,
+                        photo.image.name,
+                    )
+                    continue
+                added += 1
+    except Exception:
+        tmp_file.close()
+        raise
+
+    tmp_file.seek(0)
+    return (tmp_file, added, skipped)
