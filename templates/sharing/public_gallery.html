@@ -10,6 +10,16 @@
 </head>
 <body>
     <main class="container py-4">
+
+    {% if messages %}
+    {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            {{ message}}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрити"></button>
+        </div>
+    {% endfor %}
+    {% endif %}    
+
     {% if is_owner_preview %}
     <div class="alert alert-warning d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-4" role="alert">
         <div>
@@ -75,13 +85,50 @@
     </header>
 
     <section aria-label="Фотографії галереї">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div class="d-flex gap-2">
+                <a
+                    href="{% url 'sharing:public_detail' gallery.public_token %}"
+                    class="btn btn-sm {% if active_filter == 'all' %}btn-dark{% else %}btn btn-outline-dark{% endif %}"
+                >
+                    Усі
+                </a>
+                <a
+                    href="{% url 'sharing:public_detail' gallery.public_token %}?filter=favorites"
+                    class="btn btn-sm {% if active_filter == 'favorites' %}btn-dark{% else %}btn-outline-dark{% endif %}"
+                >
+                    Обране ({{ favorite_count }})
+                </a>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                {% if photos or active_filter == 'favorites' %}
+                <a
+                    href="{% url 'favorites:download_gallery_zip' gallery.public_token %}"
+                    class="btn btn-outline-dark btn-sm"
+
+                >
+                    Cкачати все (ZIP)
+                </a>
+                {% endif %}
+                {% if favorite_count > 0 %}
+                <a
+                    href="{% url 'favorites:download_gallery_zip' gallery.public_token %}?scope=favorites"
+                    class="btn btn-dark btn-sm"
+                >
+                    Скачати обране (ZIP)
+                </a>
+                {% endif %}
+
+            </div>
+        </div>
         <div class="row g-3">
             {% for photo in photos %}
-            <div class="col-6 col-md-4 col-lg-3">
+            <div class="col-6 col-md-4 col-lg-3" id="photo-{{ photo.pk }}">
                 <div class="card h-100 border-0 shadow-sm overflow-hidden">
                     <button
                         type="button"
                         class="btn p-0 border-0 w-100 text-start js-lightbox-trigger"
+                        data-download-url="{% url 'favorites:download_photo' gallery.public_token photo.pk %}"
                         data-full-src="{{ photo.image.url }}"
                         data-caption="{{ photo.caption }}"
                         data-index="{{ forloop.counter0 }}"
@@ -102,11 +149,45 @@
                         </p>
                     </div>
                     {% endif %}
+                    <div class="card-footer bg-white border-0 pt-0 pb-2 px-2 d-flex justify-content-between align-items-center gap-2">
+                        <form 
+                            method="post"
+                            action="{% url 'favorites:toggle_favorite' gallery.public_token photo.pk %}"
+                            class="js-favorite-form m-0"
+                        >
+                            {% csrf_token %}
+                            <input type="hidden" name="filter" value="{{ active_filter }}">
+                            <button type="submit" class="btn btn-sm {% if photo.pk in favorite_photo_ids %}btn btn-danger{% else %}btn-outline-secondary{% endif %}">
+                                {% if photo.pk in favorite_photo_ids %}♥ В обраному{% else %}♡ В обране{% endif %}
+                            </button>
+                        </form>
+                        <a
+                            href="{% url 'favorites:download_photo' gallery.public_token photo.pk %}"
+                            class="btn btn-sm btn-outline-dark"
+                        >
+                            Скачати
+                        </a>
+                    </div>
                 </div>
             </div>
             {% empty %}
             <div class="col-12 text-center py-5">
-                <p class="text-muted mb-0">У цій галереї ще немає жодного фото.</p>
+                {% if active_filter == "favorites" %}
+                    <p class="text-muted mb-3">
+                        Ви ще не додали жодного фото до обраного.
+                    </p>
+                    <a
+                        href="{% url 'sharing:public_detail' gallery.public_token %}"
+                        class="btn btn-outline-dark btn-sm"
+                    >
+                        Показати всі фото
+                    </a>
+                {% else %}
+                    <p class="text-muted mb-0">
+                        У цій галереї ще немає жодного фото.
+                    </p>
+                {% endif %}
+
             </div>
             {% endfor %}
         </div>
@@ -138,6 +219,7 @@
                 </div>
                 <div class="modal-footer border-secondary justify-content-between py-2">
                     <button type="button" id="lightboxPrev" class="btn btn-outline-light btn-sm">&larr; Назад</button>
+                    <a id="lightboxDownload" href="#" class="btn btn-light btn-sm">Скачати</a>
                     <button type="button" id="lightboxNext" class="btn btn-outline-light btn-sm">Вперед &rarr;</button>
                 </div>
             </div>
@@ -159,11 +241,13 @@
             const counterEl = document.getElementById("lightboxCounter");
             const prevBtn = document.getElementById("lightboxPrev");
             const nextBtn = document.getElementById("lightboxNext");
+            const downloadEl = document.getElementById("lightboxDownload");
 
             const modal = new bootstrap.Modal(modalEl);
             const photos = triggers.map((btn) => ({
                 src: btn.dataset.fullSrc,
                 caption: btn.dataset.caption || "",
+                downloadUrl: btn.dataset.downloadUrl || "",
             }));
 
             let currentIndex = 0;
@@ -177,6 +261,7 @@
                 captionEl.textContent = photo.caption;
                 captionEl.classList.toggle("d-none", !photo.caption);
                 counterEl.textContent = `${currentIndex + 1} / ${photos.length}`;
+                downloadEl.href = photo.downloadUrl;
             }
 
             if (photos.length <= 1) {
@@ -198,6 +283,20 @@
                 if (!modalEl.classList.contains("show")) return;
                 if (event.key === "ArrowLeft") showPhoto(currentIndex - 1);
                 if (event.key === "ArrowRight") showPhoto(currentIndex + 1);
+            });
+            document.querySelectorAll(".js-favorite-form").forEach((form) => {
+                form.addEventListener("submit", () => {
+                    const submitBtn = form.querySelector('button[type="submit"]');
+                    if (submitBtn) submitBtn.disabled = true;
+                });
+            });
+            
+            window.addEventListener("pageshow", () => {
+                document
+                    .querySelectorAll('.js-favorite-form button[type="submit"]')
+                    .forEach((btn) => {
+                        btn.disabled = false;
+                    });
             });
         })();
     </script>
